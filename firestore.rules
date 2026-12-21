@@ -1,0 +1,420 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Strict server-side admin check: verified email matching Gonzalo Chocano
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'gonzalochocano3243@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // User Profile Validation
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'privacyAccepted', 'createdAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'phone', 'role',
+          'privacyAccepted', 'createdAt', 'lastLoginAt', 'notificationPreferences'
+        ])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.role in ['client', 'admin']
+        && data.privacyAccepted is bool
+        && data.createdAt is string && data.createdAt.size() <= 60
+        && (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 60));
+    }
+
+    function isValidFavorite(data) {
+      return data.keys().hasAll(['propertyId', 'addedAt', 'priceAlert'])
+        && data.keys().hasOnly(['propertyId', 'addedAt', 'priceAlert', 'lastNotifiedPrice'])
+        && data.propertyId is string && data.propertyId.size() > 0 && data.propertyId.size() <= 128
+        && data.addedAt is string && data.addedAt.size() <= 60
+        && data.priceAlert is bool
+        && (!('lastNotifiedPrice' in data) || data.lastNotifiedPrice is number);
+    }
+
+    function isValidSavedSearch(data) {
+      return data.keys().hasAll(['title', 'operation', 'district', 'createdAt'])
+        && data.keys().hasOnly(['id', 'title', 'operation', 'district', 'propertyType', 'minPrice', 'maxPrice', 'bedrooms', 'createdAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 150
+        && data.operation in ['Todas', 'Venta', 'Alquiler']
+        && data.district is string && data.district.size() <= 200
+        && (!('propertyType' in data) || (data.propertyType is string && data.propertyType.size() <= 60))
+        && (!('minPrice' in data) || data.minPrice is number)
+        && (!('maxPrice' in data) || data.maxPrice is number)
+        && (!('bedrooms' in data) || data.bedrooms is number)
+        && data.createdAt is string && data.createdAt.size() <= 60;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['type', 'title', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'type', 'title', 'message', 'propertyId', 'oldPrice', 'newPrice', 'read', 'createdAt'])
+        && data.type in ['price_change', 'new_property', 'system', 'welcome']
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 150
+        && data.message is string && data.message.size() > 0 && data.message.size() <= 500
+        && (!('propertyId' in data) || (data.propertyId is string && data.propertyId.size() <= 128))
+        && (!('oldPrice' in data) || data.oldPrice is number)
+        && (!('newPrice' in data) || data.newPrice is number)
+        && data.read is bool
+        && data.createdAt is string && data.createdAt.size() <= 60;
+    }
+
+    // User Profiles & Personal Subcollections (Strict Isolation + Admin Access)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(request.resource.data)
+        && request.resource.data.uid == request.auth.uid
+        && (!('email' in request.auth.token) || request.resource.data.email.lower() == request.auth.token.email.lower())
+        && (request.resource.data.role == 'client' || isAdmin());
+      allow update: if isValidId(userId) && isValidUserProfile(request.resource.data) && (
+        isAdmin() || (
+          isOwner(userId)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'uid', 'email', 'createdAt'])
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.role == resource.data.role
+        )
+      );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /favorites/{propertyId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) && isValidId(propertyId) && isValidFavorite(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /savedSearches/{searchId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) && isValidId(searchId) && isValidSavedSearch(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /notifications/{notificationId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(notificationId) && isValidNotification(request.resource.data);
+        allow update: if isOwner(userId) && isValidId(notificationId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) && request.resource.data.read is bool;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+    }
+
+    // Admin collectionGroup read access for Favorites, Saved Searches & Comments
+    match /{path=**}/favorites/{propertyId} {
+      allow read: if isAdmin();
+    }
+
+    match /{path=**}/savedSearches/{searchId} {
+      allow read: if isAdmin();
+    }
+
+    match /{path=**}/comments/{commentId} {
+      allow read: if isAdmin();
+    }
+
+    // Private User Activity Collection (Create own events; ONLY Admin can read or delete)
+    function isValidUserActivity(data) {
+      return data.keys().hasAll(['userId', 'userName', 'userEmail', 'eventType', 'summary', 'createdAt'])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'userEmail', 'eventType', 'summary',
+          'propertyId', 'propertyTitle', 'section', 'durationSeconds',
+          'zone', 'operation', 'propertyType', 'budgetRange', 'bedrooms',
+          'mapsUrl', 'rating', 'createdAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128
+        && data.userName is string && data.userName.size() <= 100
+        && data.userEmail is string && data.userEmail.size() <= 120
+        && data.eventType in [
+          'register', 'login', 'property_view', 'favorite_add', 'favorite_remove',
+          'price_alert_on', 'price_alert_off', 'property_search', 'saved_search',
+          'whatsapp_click', 'opinion_submitted', 'mortgage_calc', 'article_read'
+        ]
+        && data.summary is string && data.summary.size() > 0 && data.summary.size() <= 300
+        && data.createdAt is string && data.createdAt.size() <= 60
+        && (!('propertyId' in data) || (data.propertyId is string && data.propertyId.size() <= 128))
+        && (!('propertyTitle' in data) || (data.propertyTitle is string && data.propertyTitle.size() <= 180))
+        && (!('section' in data) || (data.section is string && data.section.size() <= 100))
+        && (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400))
+        && (!('zone' in data) || (data.zone is string && data.zone.size() <= 150))
+        && (!('operation' in data) || (data.operation is string && data.operation.size() <= 40))
+        && (!('propertyType' in data) || (data.propertyType is string && data.propertyType.size() <= 60))
+        && (!('budgetRange' in data) || (data.budgetRange is string && data.budgetRange.size() <= 120))
+        && (!('bedrooms' in data) || (data.bedrooms is string && data.bedrooms.size() <= 30))
+        && (!('mapsUrl' in data) || (data.mapsUrl is string && data.mapsUrl.size() <= 300))
+        && (!('rating' in data) || (data.rating is number && data.rating >= 1 && data.rating <= 5));
+    }
+
+    match /userActivity/{activityId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isSignedIn() && isValidId(activityId) && isValidUserActivity(request.resource.data);
+      allow update: if false;
+    }
+
+    // Private Demand Searches Collection (Authenticated submit; ONLY Admin reads/deletes)
+    function isValidPropertySearch(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'userEmail', 'operation', 'propertyType',
+          'zone', 'mapsUrl', 'currency', 'budgetRange', 'bedrooms', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'userEmail', 'phone', 'operation', 'propertyType',
+          'zone', 'mapsUrl', 'currency', 'minBudget', 'maxBudget', 'budgetRange',
+          'bedrooms', 'bathrooms', 'approxArea', 'extras', 'comments', 'createdAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128
+        && data.userName is string && data.userName.size() <= 120
+        && data.userEmail is string && data.userEmail.size() <= 120
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.operation in ['Comprar', 'Alquilar', 'Venta', 'Alquiler']
+        && data.propertyType is string && data.propertyType.size() > 0 && data.propertyType.size() <= 60
+        && data.zone is string && data.zone.size() <= 200
+        && data.mapsUrl is string && data.mapsUrl.size() <= 350
+        && data.currency in ['US$', 'S/', 'USD', 'PEN']
+        && (!('minBudget' in data) || data.minBudget is number)
+        && (!('maxBudget' in data) || data.maxBudget is number)
+        && data.budgetRange is string && data.budgetRange.size() <= 120
+        && data.bedrooms is string && data.bedrooms.size() <= 30
+        && (!('bathrooms' in data) || (data.bathrooms is string && data.bathrooms.size() <= 30))
+        && (!('approxArea' in data) || (data.approxArea is string && data.approxArea.size() <= 30))
+        && (!('extras' in data) || (data.extras is string && data.extras.size() <= 300))
+        && (!('comments' in data) || (data.comments is string && data.comments.size() <= 500))
+        && data.createdAt is string && data.createdAt.size() <= 60;
+    }
+
+    match /propertySearches/{searchId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isSignedIn() && isValidId(searchId) && isValidPropertySearch(request.resource.data);
+      allow update: if false;
+    }
+
+    // Properties Collection & Moderated Comments
+    function isValidPropertyComment(data) {
+      return data.keys().hasAll(['authorName', 'rating', 'text', 'status', 'createdAt', 'userId'])
+        && data.keys().hasOnly(['authorName', 'rating', 'text', 'status', 'propertyTitle', 'createdAt', 'userId'])
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128
+        && data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 80
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 300
+        && data.status in ['pending', 'approved', 'hidden']
+        && (!('propertyTitle' in data) || (data.propertyTitle is string && data.propertyTitle.size() <= 180))
+        && data.createdAt is string && data.createdAt.size() <= 60;
+    }
+
+    match /properties/{propertyId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+
+      match /comments/{commentId} {
+        allow get: if isAdmin()
+          || (isSignedIn() && resource.data.userId == request.auth.uid)
+          || !('status' in resource.data)
+          || resource.data.status == 'approved';
+        allow list: if isAdmin()
+          || (isSignedIn() && resource.data.userId == request.auth.uid)
+          || resource.data.status == 'approved';
+        allow create: if isSignedIn()
+          && isValidId(commentId)
+          && isValidPropertyComment(request.resource.data)
+          && (request.resource.data.status == 'pending' || isAdmin());
+        allow update: if isAdmin()
+          && isValidId(commentId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['pending', 'approved', 'hidden'];
+        allow delete: if isValidId(commentId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // Sell Authorizations Collection (PII & Legal Docs - Admin read only)
+    function isValidSellAuthorization(data) {
+      return data.keys().hasAll([
+          'userId', 'ownerName', 'ownerPhone', 'ownerEmail',
+          'propertyType', 'location', 'currency', 'estimatedPrice',
+          'exclusivityType', 'notes', 'termsAccepted', 'status',
+          'fileCount', 'fileNames', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'ownerName', 'ownerPhone', 'ownerEmail',
+          'propertyType', 'location', 'currency', 'estimatedPrice',
+          'exclusivityType', 'notes', 'termsAccepted', 'status',
+          'fileCount', 'fileNames', 'createdAt'
+        ])
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128
+        && (request.auth != null ? data.userId == request.auth.uid : data.userId == 'guest')
+        && data.ownerName is string && data.ownerName.size() > 0 && data.ownerName.size() <= 120
+        && data.ownerPhone is string && data.ownerPhone.size() > 0 && data.ownerPhone.size() <= 30
+        && data.ownerEmail is string && data.ownerEmail.size() <= 120
+        && data.propertyType in ['Departamento', 'Casa', 'Terreno', 'Local comercial', 'Oficina']
+        && data.location is string && data.location.size() > 0 && data.location.size() <= 200
+        && data.currency in ['USD', 'PEN']
+        && data.estimatedPrice is number && data.estimatedPrice > 0
+        && data.exclusivityType in ['exclusiva', 'simple']
+        && data.notes is string && data.notes.size() <= 500
+        && data.termsAccepted == true
+        && data.status in ['pending', 'reviewing', 'approved']
+        && data.fileCount is number && data.fileCount >= 0 && data.fileCount <= 40
+        && data.fileNames is string && data.fileNames.size() <= 600
+        && data.createdAt is string && data.createdAt.size() <= 60;
+    }
+
+    function isValidSellAuthorizationFile(data) {
+      return data.keys().hasAll(['category', 'fileName', 'mimeType', 'sizeBytes', 'dataUrl', 'createdAt'])
+        && data.keys().hasOnly(['category', 'fileName', 'mimeType', 'sizeBytes', 'dataUrl', 'createdAt'])
+        && data.category in ['hr_pu', 'copia_literal', 'dni_ce', 'autorizacion', 'fotos']
+        && data.fileName is string && data.fileName.size() > 0 && data.fileName.size() <= 200
+        && data.mimeType is string && data.mimeType.size() > 0 && data.mimeType.size() <= 120
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 15728640
+        && data.dataUrl is string && data.dataUrl.size() <= 850000
+        && data.createdAt is string && data.createdAt.size() <= 60;
+    }
+
+    match /sellAuthorizations/{authId} {
+      allow get: if isValidId(authId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(authId)
+        && isValidSellAuthorization(request.resource.data)
+        && request.resource.data.status == 'pending';
+      allow update: if isValidId(authId)
+        && isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['pending', 'reviewing', 'approved'];
+      allow delete: if isValidId(authId) && isAdmin();
+
+      match /files/{fileId} {
+        allow get: if isValidId(authId) && isValidId(fileId) && isAdmin();
+        allow list: if isValidId(authId) && isAdmin();
+        allow create: if isValidId(authId)
+          && isValidId(fileId)
+          && isValidSellAuthorizationFile(request.resource.data)
+          && exists(/databases/$(database)/documents/sellAuthorizations/$(authId));
+        allow delete: if isValidId(authId) && isValidId(fileId) && isAdmin();
+      }
+    }
+
+    // Rental Authorizations Collection (Apartments - Admin read only)
+    function isValidRentalAuthorization(data) {
+      return data.keys().hasAll([
+          'userId', 'ownerName', 'ownerPhone', 'ownerEmail',
+          'apartmentSubtype', 'location', 'currency', 'monthlyRent',
+          'maintenanceCurrency', 'maintenanceFee', 'maintenanceIncludes',
+          'utilitiesInfo', 'floorNumber', 'bedrooms', 'bathrooms', 'parkingSpots',
+          'furnishedStatus', 'petsAllowed', 'leaseTerms',
+          'exclusivityType', 'notes', 'termsAccepted', 'status',
+          'fileCount', 'fileNames', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'ownerName', 'ownerPhone', 'ownerEmail',
+          'apartmentSubtype', 'location', 'currency', 'monthlyRent',
+          'maintenanceCurrency', 'maintenanceFee', 'maintenanceIncludes',
+          'utilitiesInfo', 'floorNumber', 'bedrooms', 'bathrooms', 'parkingSpots',
+          'furnishedStatus', 'petsAllowed', 'leaseTerms',
+          'exclusivityType', 'notes', 'termsAccepted', 'status',
+          'fileCount', 'fileNames', 'createdAt'
+        ])
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128
+        && (request.auth != null ? data.userId == request.auth.uid : data.userId == 'guest')
+        && data.ownerName is string && data.ownerName.size() > 0 && data.ownerName.size() <= 120
+        && data.ownerPhone is string && data.ownerPhone.size() > 0 && data.ownerPhone.size() <= 30
+        && data.ownerEmail is string && data.ownerEmail.size() <= 120
+        && data.apartmentSubtype in ['Departamento flat', 'Dúplex', 'Penthouse', 'Minidepartamento / Estudio', 'Loft']
+        && data.location is string && data.location.size() > 0 && data.location.size() <= 200
+        && data.currency in ['USD', 'PEN']
+        && data.monthlyRent is number && data.monthlyRent > 0
+        && data.maintenanceCurrency in ['PEN', 'USD']
+        && data.maintenanceFee is number && data.maintenanceFee >= 0
+        && data.maintenanceIncludes is string && data.maintenanceIncludes.size() <= 250
+        && data.utilitiesInfo is string && data.utilitiesInfo.size() <= 200
+        && data.floorNumber is string && data.floorNumber.size() <= 40
+        && data.bedrooms is string && data.bedrooms.size() <= 20
+        && data.bathrooms is string && data.bathrooms.size() <= 20
+        && data.parkingSpots is string && data.parkingSpots.size() <= 30
+        && data.furnishedStatus in ['Sin amoblar', 'Semiamoblado / Línea blanca', 'Totalmente amoblado']
+        && data.petsAllowed in ['Sí', 'No', 'A consultar']
+        && data.leaseTerms is string && data.leaseTerms.size() <= 100
+        && data.exclusivityType in ['exclusiva', 'simple']
+        && data.notes is string && data.notes.size() <= 500
+        && data.termsAccepted == true
+        && data.status in ['pending', 'reviewing', 'approved']
+        && data.fileCount is number && data.fileCount >= 0 && data.fileCount <= 40
+        && data.fileNames is string && data.fileNames.size() <= 600
+        && data.createdAt is string && data.createdAt.size() <= 60;
+    }
+
+    match /rentalAuthorizations/{authId} {
+      allow get: if isValidId(authId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(authId)
+        && isValidRentalAuthorization(request.resource.data)
+        && request.resource.data.status == 'pending';
+      allow update: if isValidId(authId)
+        && isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['pending', 'reviewing', 'approved'];
+      allow delete: if isValidId(authId) && isAdmin();
+
+      match /files/{fileId} {
+        allow get: if isValidId(authId) && isValidId(fileId) && isAdmin();
+        allow list: if isValidId(authId) && isAdmin();
+        allow create: if isValidId(authId)
+          && isValidId(fileId)
+          && isValidSellAuthorizationFile(request.resource.data)
+          && exists(/databases/$(database)/documents/rentalAuthorizations/$(authId));
+        allow delete: if isValidId(authId) && isValidId(fileId) && isAdmin();
+      }
+    }
+
+    // Moderated Agent Reviews / Testimonials Collection
+    function isValidAgentReview(data) {
+      return data.keys().hasAll(['userId', 'authorName', 'operation', 'rating', 'text', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'authorName', 'operation', 'rating', 'text', 'status', 'createdAt'])
+        && isSignedIn()
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128
+        && data.userId == request.auth.uid
+        && data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 80
+        && data.operation in ['Compra', 'Venta', 'Alquiler', 'Asesoría']
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 400
+        && data.status in ['pending', 'approved', 'hidden']
+        && data.createdAt is string && data.createdAt.size() <= 60;
+    }
+
+    match /agentReviews/{reviewId} {
+      allow get: if isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid)
+        || !('status' in resource.data)
+        || resource.data.status == 'approved';
+      allow list: if isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid)
+        || resource.data.status == 'approved';
+      allow create: if isSignedIn()
+        && isValidId(reviewId)
+        && isValidAgentReview(request.resource.data)
+        && (request.resource.data.status == 'pending' || isAdmin());
+      allow update: if isAdmin()
+        && isValidId(reviewId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['pending', 'approved', 'hidden'];
+      allow delete: if isValidId(reviewId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+  }
+}

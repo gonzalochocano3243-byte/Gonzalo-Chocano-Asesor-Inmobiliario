@@ -1,0 +1,6 @@
+{
+  "name": "Gonzalo Chocano - Asesor Inmobiliario",
+  "description": "Sitio web personal de Gonzalo Chocano, asesor inmobiliario independiente en Lima y todo el Perú. Compra, venta y alquiler de departamentos, casas, terrenos y locales.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

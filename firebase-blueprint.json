@@ -1,0 +1,357 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Perfil de usuario registrado en la plataforma de Gonzalo Chocano",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "ID único de autenticación de Firebase" },
+        "email": { "type": "string", "format": "email", "description": "Correo electrónico del usuario" },
+        "displayName": { "type": "string", "maxLength": 100, "description": "Nombre completo" },
+        "phone": { "type": "string", "maxLength": 30, "description": "Número telefónico o WhatsApp (+51)" },
+        "role": { "type": "string", "enum": ["client", "admin"], "description": "Rol del usuario en la plataforma" },
+        "privacyAccepted": { "type": "boolean", "description": "Aceptación de la política de privacidad Ley 29733" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha y hora de registro" },
+        "lastLoginAt": { "type": "string", "format": "date-time", "description": "Fecha y hora de último acceso" },
+        "notificationPreferences": {
+          "type": "object",
+          "properties": {
+            "priceChanges": { "type": "boolean" },
+            "newProperties": { "type": "boolean" },
+            "news": { "type": "boolean" }
+          }
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "privacyAccepted"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "Propiedad marcada como favorita por el usuario",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "description": "Identificador de la propiedad" },
+        "addedAt": { "type": "string", "format": "date-time", "description": "Fecha de guardado" },
+        "priceAlert": { "type": "boolean", "description": "Avisar si cambia el precio" },
+        "lastNotifiedPrice": { "type": "number", "description": "Último precio registrado" }
+      },
+      "required": ["propertyId", "addedAt", "priceAlert"]
+    },
+    "SavedSearch": {
+      "title": "SavedSearch",
+      "description": "Búsqueda inmobiliaria guardada con criterios de interés",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 150 },
+        "operation": { "type": "string", "enum": ["Todas", "Venta", "Alquiler"] },
+        "district": { "type": "string", "maxLength": 200 },
+        "propertyType": { "type": "string", "maxLength": 60 },
+        "minPrice": { "type": "number" },
+        "maxPrice": { "type": "number" },
+        "bedrooms": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Notificación interna en el sitio para el usuario",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["price_change", "new_property", "system", "welcome"] },
+        "title": { "type": "string", "maxLength": 150 },
+        "message": { "type": "string", "maxLength": 500 },
+        "propertyId": { "type": "string" },
+        "oldPrice": { "type": "number" },
+        "newPrice": { "type": "number" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "message", "read", "createdAt"]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Inmueble listado en el catálogo gestionado exclusivamente por Gonzalo Chocano",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 150 },
+        "operation": { "type": "string", "enum": ["Venta", "Alquiler"] },
+        "propertyType": { "type": "string", "maxLength": 60 },
+        "propertySubtype": { "type": "string", "maxLength": 80 },
+        "location": { "type": "string", "maxLength": 200 },
+        "referenceAddress": { "type": "string", "maxLength": 200 },
+        "district": { "type": "string", "maxLength": 100 },
+        "price": { "type": "string" },
+        "currency": { "type": "string", "enum": ["USD", "PEN"] },
+        "numericPrice": { "type": "number" },
+        "negotiable": { "type": "boolean" },
+        "bedrooms": { "type": "number" },
+        "bathrooms": { "type": "number" },
+        "halfBathrooms": { "type": "number" },
+        "areaM2": { "type": "number" },
+        "builtAreaM2": { "type": "number" },
+        "landAreaM2": { "type": "number" },
+        "terraceAreaM2": { "type": "number", "description": "Área adicional de terraza en m²" },
+        "frontageM": { "type": "number" },
+        "depthM": { "type": "number" },
+        "parkingSpaces": { "type": "number" },
+        "parkingType": { "type": "string", "maxLength": 60 },
+        "storageUnits": { "type": "number" },
+        "totalFloors": { "type": "number" },
+        "floorLevel": { "type": "string", "maxLength": 80 },
+        "orientation": { "type": "string", "maxLength": 60 },
+        "antiquity": { "type": "string", "maxLength": 60 },
+        "condition": { "type": "string", "maxLength": 60 },
+        "furnished": { "type": "string", "maxLength": 60 },
+        "petsAllowed": { "type": "string", "maxLength": 30 },
+        "zoning": { "type": "string", "maxLength": 60 },
+        "legalStatus": { "type": "string", "maxLength": 120 },
+        "maintenanceEstimated": { "type": "string", "maxLength": 120 },
+        "videoOrTourUrl": { "type": "string", "maxLength": 300 },
+        "image": { "type": "string" },
+        "gallery": { "type": "array" },
+        "description": { "type": "string", "maxLength": 2000 },
+        "distribution": { "type": "array", "description": "Detalle de distribución de ambientes y dormitorios" },
+        "distributionMode": { "type": "string", "enum": ["list", "levels"], "description": "Modo de visualización de la distribución (lista o pestañas por niveles)" },
+        "condoFeatures": { "type": "array", "description": "Características del condominio o edificio" },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["disponible", "reservada", "vendida"], "description": "Estado comercial de la propiedad" },
+        "tags": { "type": "array", "description": "Etiquetas destacadas visibles en el detalle" },
+        "showPricePerM2": { "type": "boolean", "description": "Mostrar precio aproximado por m²" },
+        "pricePerM2Basis": { "type": "string", "enum": ["total", "built"], "description": "Base de área usada para calcular el precio por m² (total o construida)" },
+        "approximateLocation": { "type": "boolean", "description": "Indica que la ubicación mostrada es solo referencial (sin dirección exacta)" },
+        "mapsUrl": { "type": "string", "maxLength": 300, "description": "Enlace externo referencial de Google Maps por zona" },
+        "whatsappMessage": { "type": "string", "maxLength": 500, "description": "Plantilla de mensaje prellenado para WhatsApp" },
+        "adjacentPropertyId": { "type": "string", "maxLength": 128, "description": "ID de propiedad o terreno colindante enlazado" },
+        "legalNotice": { "type": "string", "maxLength": 1000, "description": "Aviso urbanístico o legal referencial visible en el detalle" },
+        "favoritesCount": { "type": "number" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "operation", "propertyType", "location", "district", "price", "areaM2", "image"]
+    },
+    "PropertyComment": {
+      "title": "PropertyComment",
+      "description": "Opinión de un usuario sobre una propiedad específica sujeta a moderación",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "description": "UID del autor" },
+        "authorName": { "type": "string", "maxLength": 80, "description": "Nombre del autor" },
+        "rating": { "type": "number", "description": "Calificación de 1 a 5 estrellas" },
+        "text": { "type": "string", "maxLength": 300, "description": "Texto del comentario" },
+        "status": { "type": "string", "enum": ["pending", "approved", "hidden"], "description": "Estado de moderación" },
+        "propertyTitle": { "type": "string", "maxLength": 180, "description": "Título referencial de la propiedad" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de publicación" }
+      },
+      "required": ["userId", "authorName", "rating", "text", "status", "createdAt"]
+    },
+    "AgentReview": {
+      "title": "AgentReview",
+      "description": "Opinión y calificación con estrellas de clientes registrados sobre la asesoría de Gonzalo Chocano",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "description": "UID del usuario autenticado" },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "operation": { "type": "string", "enum": ["Compra", "Venta", "Alquiler", "Asesoría"] },
+        "rating": { "type": "number" },
+        "text": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "approved", "hidden"], "description": "Estado de moderación" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "operation", "rating", "text", "status", "createdAt"]
+    },
+    "UserActivity": {
+      "title": "UserActivity",
+      "description": "Registro privado de eventos de actividad de usuarios autenticados para analítica exclusiva del administrador",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userEmail": { "type": "string", "maxLength": 120 },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "register",
+            "login",
+            "property_view",
+            "favorite_add",
+            "favorite_remove",
+            "price_alert_on",
+            "price_alert_off",
+            "property_search",
+            "saved_search",
+            "whatsapp_click",
+            "opinion_submitted",
+            "mortgage_calc",
+            "article_read"
+          ]
+        },
+        "summary": { "type": "string", "maxLength": 300 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "propertyTitle": { "type": "string", "maxLength": 180 },
+        "section": { "type": "string", "maxLength": 100 },
+        "durationSeconds": { "type": "number" },
+        "zone": { "type": "string", "maxLength": 150 },
+        "operation": { "type": "string", "maxLength": 40 },
+        "propertyType": { "type": "string", "maxLength": 60 },
+        "budgetRange": { "type": "string", "maxLength": 120 },
+        "bedrooms": { "type": "string", "maxLength": 30 },
+        "mapsUrl": { "type": "string", "maxLength": 300 },
+        "rating": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "userEmail", "eventType", "summary", "createdAt"]
+    },
+    "PropertySearch": {
+      "title": "PropertySearch",
+      "description": "Búsquedas estructuradas enviadas desde el formulario Encuentra tu propiedad por usuarios registrados",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "userEmail": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "operation": { "type": "string", "enum": ["Comprar", "Alquilar", "Venta", "Alquiler"] },
+        "propertyType": { "type": "string", "maxLength": 60 },
+        "zone": { "type": "string", "maxLength": 200 },
+        "mapsUrl": { "type": "string", "maxLength": 350 },
+        "currency": { "type": "string", "enum": ["US$", "S/", "USD", "PEN"] },
+        "minBudget": { "type": "number" },
+        "maxBudget": { "type": "number" },
+        "budgetRange": { "type": "string", "maxLength": 120 },
+        "bedrooms": { "type": "string", "maxLength": 30 },
+        "bathrooms": { "type": "string", "maxLength": 30 },
+        "approxArea": { "type": "string", "maxLength": 30 },
+        "extras": { "type": "string", "maxLength": 300 },
+        "comments": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "userEmail", "operation", "propertyType", "zone", "mapsUrl", "currency", "budgetRange", "bedrooms", "createdAt"]
+    },
+    "SellAuthorization": {
+      "title": "SellAuthorization",
+      "description": "Solicitud de autorización de venta de propiedad con documentos HR/PU, Copia Literal y carta firmada",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "description": "UID del usuario o guest" },
+        "ownerName": { "type": "string", "maxLength": 120, "description": "Nombre del propietario" },
+        "ownerPhone": { "type": "string", "maxLength": 30, "description": "Teléfono o WhatsApp" },
+        "ownerEmail": { "type": "string", "maxLength": 120, "description": "Correo electrónico" },
+        "propertyType": { "type": "string", "enum": ["Departamento", "Casa", "Terreno", "Local comercial", "Oficina"] },
+        "location": { "type": "string", "maxLength": 200, "description": "Distrito y dirección aproximada" },
+        "currency": { "type": "string", "enum": ["USD", "PEN"] },
+        "estimatedPrice": { "type": "number", "description": "Precio pretendido de venta" },
+        "exclusivityType": { "type": "string", "enum": ["exclusiva", "simple"] },
+        "notes": { "type": "string", "maxLength": 500, "description": "Observaciones del propietario" },
+        "termsAccepted": { "type": "boolean", "description": "Aceptación de términos y condiciones" },
+        "status": { "type": "string", "enum": ["pending", "reviewing", "approved"] },
+        "fileCount": { "type": "number", "description": "Cantidad de archivos adjuntos" },
+        "fileNames": { "type": "string", "maxLength": 600, "description": "Resumen de archivos adjuntados" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerName", "ownerPhone", "propertyType", "location", "currency", "estimatedPrice", "exclusivityType", "termsAccepted", "status", "createdAt"]
+    },
+    "SellAuthorizationFile": {
+      "title": "SellAuthorizationFile",
+      "description": "Archivo adjunto (HR/PU, Copia Literal, DNI/Carné de Extranjería, Fotos o Autorización firmada) almacenado en subcolección",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["hr_pu", "copia_literal", "dni_ce", "autorizacion", "fotos"] },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "sizeBytes": { "type": "number" },
+        "dataUrl": { "type": "string", "maxLength": 850000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "fileName", "mimeType", "sizeBytes", "dataUrl", "createdAt"]
+    },
+    "RentalAuthorization": {
+      "title": "RentalAuthorization",
+      "description": "Solicitud de autorización para alquiler de apartamento/departamento con detalle de mantenimiento y documentos",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "ownerPhone": { "type": "string", "maxLength": 30 },
+        "ownerEmail": { "type": "string", "maxLength": 120 },
+        "apartmentSubtype": { "type": "string", "enum": ["Departamento flat", "Dúplex", "Penthouse", "Minidepartamento / Estudio", "Loft"] },
+        "location": { "type": "string", "maxLength": 200 },
+        "currency": { "type": "string", "enum": ["USD", "PEN"] },
+        "monthlyRent": { "type": "number" },
+        "maintenanceCurrency": { "type": "string", "enum": ["PEN", "USD"] },
+        "maintenanceFee": { "type": "number" },
+        "maintenanceIncludes": { "type": "string", "maxLength": 250 },
+        "utilitiesInfo": { "type": "string", "maxLength": 200 },
+        "floorNumber": { "type": "string", "maxLength": 40 },
+        "bedrooms": { "type": "string", "maxLength": 20 },
+        "bathrooms": { "type": "string", "maxLength": 20 },
+        "parkingSpots": { "type": "string", "maxLength": 30 },
+        "furnishedStatus": { "type": "string", "enum": ["Sin amoblar", "Semiamoblado / Línea blanca", "Totalmente amoblado"] },
+        "petsAllowed": { "type": "string", "enum": ["Sí", "No", "A consultar"] },
+        "leaseTerms": { "type": "string", "maxLength": 100 },
+        "exclusivityType": { "type": "string", "enum": ["exclusiva", "simple"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "termsAccepted": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "reviewing", "approved"] },
+        "fileCount": { "type": "number" },
+        "fileNames": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerName", "ownerPhone", "apartmentSubtype", "location", "currency", "monthlyRent", "maintenanceFee", "exclusivityType", "termsAccepted", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Perfil y datos personales del usuario"
+    },
+    "/users/{userId}/favorites/{propertyId}": {
+      "schema": { "$ref": "#/entities/Favorite" },
+      "description": "Propiedades favoritas guardadas por el usuario"
+    },
+    "/users/{userId}/savedSearches/{searchId}": {
+      "schema": { "$ref": "#/entities/SavedSearch" },
+      "description": "Búsquedas inmobiliarias guardadas por el usuario"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Notificaciones recibidas por el usuario"
+    },
+    "/userActivity/{activityId}": {
+      "schema": { "$ref": "#/entities/UserActivity" },
+      "description": "Eventos privados de actividad de usuarios autenticados (solo lectura admin)"
+    },
+    "/propertySearches/{searchId}": {
+      "schema": { "$ref": "#/entities/PropertySearch" },
+      "description": "Búsquedas enviadas desde el formulario Encuentra tu propiedad (solo lectura admin)"
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/Property" },
+      "description": "Catálogo de propiedades gestionado por el administrador"
+    },
+    "/properties/{propertyId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PropertyComment" },
+      "description": "Opiniones publicadas en cada propiedad sujetas a moderación"
+    },
+    "/sellAuthorizations/{authId}": {
+      "schema": { "$ref": "#/entities/SellAuthorization" },
+      "description": "Solicitudes y expedientes de autorización de venta enviados a Gonzalo Chocano"
+    },
+    "/sellAuthorizations/{authId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/SellAuthorizationFile" },
+      "description": "Archivos de respaldo (HR/PU, Copia Literal, DNI/Carné de Extranjería, Fotos, Autorización firmada)"
+    },
+    "/rentalAuthorizations/{authId}": {
+      "schema": { "$ref": "#/entities/RentalAuthorization" },
+      "description": "Solicitudes y expedientes de autorización de alquiler de apartamentos enviados a Gonzalo Chocano"
+    },
+    "/rentalAuthorizations/{authId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/SellAuthorizationFile" },
+      "description": "Archivos de respaldo para alquiler de apartamentos (incluyendo DNI/Carné de Extranjería)"
+    },
+    "/agentReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/AgentReview" },
+      "description": "Testimonios y calificaciones con estrellas de los clientes sujetos a moderación"
+    }
+  }
+}

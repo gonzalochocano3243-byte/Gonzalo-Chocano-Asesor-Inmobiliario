@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+:root {
+  --azul: #153346;
+  --azul-hover: #0e2433;
+  --azul-claro: #edf2f5;
+  --arena: #d6bf9e;
+  --arena-clara: #ffffff;
+  --arena-suave: #f7f4ee;
+  --arena-borde: #e5d9c6;
+  --terracota: #a8492e;
+  --terracota-hover: #8d3c25;
+  --terracota-suave: #fbf1ee;
+  --oro: #b88228;
+  --oro-suave: #fbf6eb;
+  --verde: #1f4531;
+  --verde-hover: #173425;
+  --verde-suave: #eef4f0;
+  --morado: #541f28;
+  --morado-hover: #42171e;
+  --morado-suave: #f7eef0;
+  --rojo: #b91c1c;
+  --rojo-hover: #991b1b;
+  --texto-principal: #153346;
+  --texto-oscuro: #1f2937;
+  --texto-secundario: #4b5563;
+}
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+    color: var(--texto-oscuro);
+    background-color: #ffffff;
+  }
+
+  body {
+    overflow-x: clip;
+    color: var(--texto-oscuro);
+    background-color: #ffffff;
+  }
+}
+
+@keyframes marqueeSlow {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee-slow {
+  animation: marqueeSlow 45s linear infinite;
+  will-change: transform;
+}
+
+/* Touch-friendly range slider styling for mobile & PC */
+input[type='range'].brand-range-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--arena-suave);
+  border: 1px solid var(--arena-borde);
+  outline: none;
+  touch-action: pan-y;
+}
+
+input[type='range'].brand-range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--azul);
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(21, 51, 70, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+input[type='range'].brand-range-slider::-webkit-slider-thumb:hover,
+input[type='range'].brand-range-slider::-webkit-slider-thumb:active {
+  transform: scale(1.12);
+  background: var(--terracota);
+}
+
+input[type='range'].brand-range-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--azul);
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(21, 51, 70, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee-slow {
+    animation: none;
+  }
+}
